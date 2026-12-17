@@ -363,3 +363,12 @@ func TestChoiceCompletion(t *testing.T) {
 		t.Errorf("completion = %q", r.stdout)
 	}
 }
+
+func TestVersion(t *testing.T) {
+	cfg, _ := core.Parse([]byte(testConfig))
+	var out bytes.Buffer
+	app := &App{Config: cfg, Version: "1.2.3", System: &fakeSystem{}, Prompter: &fakePrompter{t: t}, Stdout: &out, Stderr: &bytes.Buffer{}}
+	if code := app.Run([]string{"--version"}); code != 0 || out.String() != "hop version 1.2.3\n" {
+		t.Errorf("code = %d, stdout = %q", code, out.String())
+	}
+}

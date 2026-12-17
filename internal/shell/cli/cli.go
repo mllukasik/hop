@@ -32,6 +32,7 @@ type Prompter interface {
 type App struct {
 	Config     *core.Config
 	ConfigPath string
+	Version    string
 	System     System
 	Prompter   Prompter
 	Stdout     io.Writer
