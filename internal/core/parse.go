@@ -28,6 +28,9 @@ func Parse(data []byte) (*Config, error) {
 			return nil, err
 		}
 	}
+	if err := Validate(cfg); err != nil {
+		return nil, err
+	}
 	cfg.root.Sub = cfg.Commands
 	for _, n := range cfg.Commands {
 		n.Parent = cfg.root
