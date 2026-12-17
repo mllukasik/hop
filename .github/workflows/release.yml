@@ -3,9 +3,17 @@ name: Release
 # On every push to main, release-please keeps a release PR up to date
 # (version bump + CHANGELOG from feat:/fix: commits). Merging that PR
 # creates the tag and the GitHub release; GoReleaser then attaches binaries.
+#
+# Run it by hand (Actions → Release → Run workflow) with a tag to (re)build
+# the binaries for an existing release.
 on:
   push:
     branches: [main]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag to build binaries for, e.g. v0.1.0
+        required: true
 
 permissions:
   contents: write
@@ -13,6 +21,7 @@ permissions:
 
 jobs:
   release-please:
+    if: ${{ github.event_name == 'push' }}
     runs-on: ubuntu-latest
     outputs:
       release_created: ${{ steps.release.outputs.release_created }}
@@ -23,12 +32,17 @@ jobs:
 
   goreleaser:
     needs: release-please
-    if: ${{ needs.release-please.outputs.release_created == 'true' }}
+    # always() lets it run on workflow_dispatch, where release-please is skipped
+    if: >-
+      ${{ always() && (
+        needs.release-please.outputs.release_created == 'true' ||
+        github.event_name == 'workflow_dispatch'
+      ) }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ needs.release-please.outputs.tag_name }}
+          ref: ${{ inputs.tag || needs.release-please.outputs.tag_name }}
           fetch-depth: 0
       - uses: actions/setup-go@v7
         with:
