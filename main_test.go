@@ -129,3 +129,16 @@ func TestE2EHelp(t *testing.T) {
 		t.Errorf("code = %d, stdout = %s", r.code, r.stdout)
 	}
 }
+
+func TestE2EVersionAndHelpWorkWithoutConfig(t *testing.T) {
+	for _, args := range [][]string{{"--version"}, {"--help"}} {
+		r := hop(t, "/nope/config.yml", args...)
+		if r.code != 0 || r.stdout == "" {
+			t.Errorf("%v: code = %d, stdout = %q, stderr = %q", args, r.code, r.stdout, r.stderr)
+		}
+	}
+	r := hop(t, "/nope/config.yml", "rdp")
+	if r.code != 1 || !strings.Contains(r.stderr, "config not found") {
+		t.Errorf("rdp without config: code = %d, stderr = %q", r.code, r.stderr)
+	}
+}

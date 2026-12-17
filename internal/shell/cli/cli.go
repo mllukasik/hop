@@ -31,6 +31,7 @@ type Prompter interface {
 // App is one run of hop with its dependencies.
 type App struct {
 	Config     *core.Config
+	ConfigErr  error // set when the config could not be loaded
 	ConfigPath string
 	Version    string
 	System     System
