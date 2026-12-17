@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+
+	tea "charm.land/bubbletea/v2"
 )
 
 func items(names ...string) []Item {
@@ -81,9 +83,9 @@ func TestPickerFilter(t *testing.T) {
 
 	// filter matches name or description, case-insensitive, keeps original index
 	m := typeText(newPicker("hop", its), "/forti")
-	m, _ = typeKeys(m, "j", "enter") // j is typed into the filter...
-	if i, err := chosen(t, m); err == nil {
-		t.Fatalf("j should be typed into the filter (no match), not move; chose %d", i)
+	m, cmd := typeKeys(m, "j", "enter") // j goes into the filter: "fortij" matches nothing
+	if isQuit(cmd) || !strings.Contains(plain(m), "/fortij") {
+		t.Fatalf("j should be typed into the filter, not move:\n%s", plain(m))
 	}
 
 	m = typeText(newPicker("hop", its), "/forti")
@@ -158,7 +160,7 @@ func TestPickerScrollsLongLists(t *testing.T) {
 	for i := range 15 {
 		names = append(names, fmt.Sprintf("item%02d", i))
 	}
-	m := tea_model(newPicker("hop", items(names...)))
+	var m tea.Model = newPicker("hop", items(names...))
 	if v := plain(m); strings.Contains(v, "item10") || !strings.Contains(v, "item09") {
 		t.Errorf("should show the first 10 items:\n%s", v)
 	}

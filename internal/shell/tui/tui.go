@@ -5,8 +5,10 @@ package tui
 
 import (
 	"errors"
+	"os"
 
 	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 )
 
 var (
@@ -24,13 +26,18 @@ type Item struct {
 	Group       bool   // has sub-commands, drawn with a "›"
 }
 
-type picker struct{}
+var (
+	titleStyle    = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("5"))
+	cursorStyle   = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("6"))
+	selectedStyle = lipgloss.NewStyle().Bold(true)
+	descStyle     = lipgloss.NewStyle().Faint(true)
+	badgeStyle    = lipgloss.NewStyle().Foreground(lipgloss.Color("3"))
+	helpStyle     = lipgloss.NewStyle().Faint(true)
+	errStyle      = lipgloss.NewStyle().Foreground(lipgloss.Color("1"))
+	doneStyle     = lipgloss.NewStyle().Foreground(lipgloss.Color("2"))
+)
 
-func newPicker(title string, items []Item) *picker { return &picker{} }
-
-func (m *picker) Init() tea.Cmd                           { return nil }
-func (m *picker) Update(msg tea.Msg) (tea.Model, tea.Cmd) { return m, nil }
-func (m *picker) View() tea.View                          { return tea.NewView("") }
-func (m *picker) result() (int, error)                    { return -1, nil }
-
-func tea_model(m tea.Model) tea.Model { return m }
+// run draws on stderr so the command's own stdout stays clean.
+func run(m tea.Model) (tea.Model, error) {
+	return tea.NewProgram(m, tea.WithOutput(os.Stderr)).Run()
+}
