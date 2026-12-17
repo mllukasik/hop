@@ -31,7 +31,9 @@ type Prompter interface {
 // App is one run of hop with its dependencies.
 type App struct {
 	Config     *core.Config
+	ConfigErr  error // set when the config could not be loaded
 	ConfigPath string
+	Version    string
 	System     System
 	Prompter   Prompter
 	Stdout     io.Writer
@@ -55,7 +57,7 @@ func (a *App) Run(args []string) int {
 	case errors.Is(err, tui.ErrCancelled), errors.Is(err, tui.ErrBack):
 		return 130
 	default:
-		fmt.Fprintln(a.Stderr, "hop:", err)
+		_, _ = fmt.Fprintln(a.Stderr, "hop:", err)
 		return 1
 	}
 }
@@ -63,6 +65,7 @@ func (a *App) Run(args []string) int {
 func (a *App) rootCommand() *cobra.Command {
 	root := &cobra.Command{
 		Use:           "hop",
+		Version:       a.Version,
 		Short:         "Handy Operations Picker",
 		Long:          "hop - Handy Operations Picker\n\nRun without arguments to pick a command interactively.\nConfig: " + a.ConfigPath,
 		Args:          cobra.NoArgs,
@@ -71,6 +74,15 @@ func (a *App) rootCommand() *cobra.Command {
 		RunE:          func(*cobra.Command, []string) error { return a.browse(a.Config.Root()) },
 	}
 	root.PersistentFlags().BoolVarP(&a.quiet, "quiet", "q", false, "don't print which defaults were used")
+
+	if a.ConfigErr != nil {
+		// No commands to offer: --help and --version still work, anything
+		// else (including unknown sub-commands and flags) reports the error.
+		root.Args = cobra.ArbitraryArgs
+		root.FParseErrWhitelist.UnknownFlags = true
+		root.RunE = func(*cobra.Command, []string) error { return a.ConfigErr }
+		return root
+	}
 	for _, n := range a.Config.Commands {
 		root.AddCommand(a.command(n))
 	}
@@ -172,7 +184,7 @@ func (a *App) run(n *core.Node, given map[string]string) error {
 
 	if note := res.DefaultsNote(); note != "" && !a.quiet {
 		// lipgloss.Fprintln drops the styling when the writer is not a terminal
-		lipgloss.Fprintln(a.Stderr, lipgloss.NewStyle().Faint(true).Render(note))
+		_, _ = lipgloss.Fprintln(a.Stderr, lipgloss.NewStyle().Faint(true).Render(note))
 	}
 	return a.System.Exec(core.Build(n, values, a.System.Env()))
 }

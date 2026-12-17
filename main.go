@@ -7,6 +7,7 @@ package main
 import (
 	"fmt"
 	"os"
+	"runtime/debug"
 
 	"github.com/mllukasik/hop/internal/shell/cli"
 	"github.com/mllukasik/hop/internal/shell/system"
@@ -22,22 +23,32 @@ func run(args []string) int {
 	if err != nil {
 		return fail(err)
 	}
-	cfg, abs, err := system.LoadConfig(path)
-	if err != nil {
-		return fail(err)
-	}
 	app := &cli.App{
-		Config:     cfg,
-		ConfigPath: abs,
-		System:     system.OS{ConfigPath: abs},
+		ConfigPath: path,
+		Version:    buildVersion(version, buildInfo()),
 		Prompter:   tui.Prompter{},
 		Stdout:     os.Stdout,
 		Stderr:     os.Stderr,
 	}
+	cfg, abs, err := system.LoadConfig(path)
+	if err != nil {
+		app.ConfigErr = err
+	} else {
+		app.Config, app.ConfigPath = cfg, abs
+	}
+	app.System = system.OS{ConfigPath: app.ConfigPath}
 	return app.Run(args)
 }
 
 func fail(err error) int {
-	fmt.Fprintln(os.Stderr, "hop:", err)
+	_, _ = fmt.Fprintln(os.Stderr, "hop:", err)
 	return 1
+}
+
+func buildInfo() *debug.BuildInfo {
+	info, ok := debug.ReadBuildInfo()
+	if !ok {
+		return nil
+	}
+	return info
 }

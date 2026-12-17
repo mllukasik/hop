@@ -11,7 +11,8 @@ don't pass on the command line, it asks for in a small inline TUI.
 go install github.com/mllukasik/hop@latest
 ```
 
-Requires Go 1.26+.
+Requires Go 1.26+. Or grab a binary (linux/macOS, amd64/arm64) from
+[Releases](https://github.com/mllukasik/hop/releases).
 
 ## Quick start
 
@@ -94,3 +95,18 @@ internal/
 Everything is test-first. `go test ./...` runs unit tests for every package
 (the CLI against fake `System`/`Prompter`, the TUI models through
 `Update`/`View`) and end-to-end tests that build and run the binary.
+
+## Releases
+
+Versioning is automatic, driven by [Conventional Commits](https://www.conventionalcommits.org/):
+
+- `feat: ...` bumps the minor version (while < 1.0), `fix: ...` the patch;
+  `feat!:` or a `BREAKING CHANGE:` footer marks a breaking change.
+  `test:`, `chore:`, `docs:`, `ci:` don't trigger a release.
+- On every push to `main`, [release-please](https://github.com/googleapis/release-please)
+  keeps a release PR open with the next version and the `CHANGELOG.md`.
+- Merging that PR tags `vX.Y.Z`, creates the GitHub release, and
+  [GoReleaser](https://goreleaser.com) attaches binaries and checksums.
+
+CI (`.github/workflows/ci.yml`) runs `go vet`, `go test -race`, golangci-lint
+and a GoReleaser snapshot build on every PR.

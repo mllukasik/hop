@@ -363,3 +363,30 @@ func TestChoiceCompletion(t *testing.T) {
 		t.Errorf("completion = %q", r.stdout)
 	}
 }
+
+func TestVersion(t *testing.T) {
+	cfg, _ := core.Parse([]byte(testConfig))
+	var out bytes.Buffer
+	app := &App{Config: cfg, Version: "1.2.3", System: &fakeSystem{}, Prompter: &fakePrompter{t: t}, Stdout: &out, Stderr: &bytes.Buffer{}}
+	if code := app.Run([]string{"--version"}); code != 0 || out.String() != "hop version 1.2.3\n" {
+		t.Errorf("code = %d, stdout = %q", code, out.String())
+	}
+}
+
+func TestWithoutConfig(t *testing.T) {
+	newApp := func(out *bytes.Buffer, errb *bytes.Buffer) *App {
+		return &App{ConfigErr: errors.New("config not found: /x"), Version: "1.0.0", System: &fakeSystem{interactive: true}, Prompter: &fakePrompter{t: t}, Stdout: out, Stderr: errb}
+	}
+	for _, args := range [][]string{{}, {"rdp", "evie"}} {
+		var out, errb bytes.Buffer
+		if code := newApp(&out, &errb).Run(args); code != 1 || errb.String() != "hop: config not found: /x\n" {
+			t.Errorf("%v: code = %d, stderr = %q", args, code, errb.String())
+		}
+	}
+	for _, args := range [][]string{{"--version"}, {"--help"}} {
+		var out, errb bytes.Buffer
+		if code := newApp(&out, &errb).Run(args); code != 0 || out.Len() == 0 {
+			t.Errorf("%v: code = %d, stdout = %q, stderr = %q", args, code, out.String(), errb.String())
+		}
+	}
+}
