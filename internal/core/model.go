@@ -24,6 +24,8 @@ type Node struct {
 	Sub         Nodes
 
 	Parent *Node
+
+	line int // position in config.yml, for error messages
 }
 
 // Nodes is an ordered list of commands.
@@ -35,6 +37,8 @@ type Param struct {
 	Type    string
 	Default *string
 	Options []string
+
+	line int
 }
 
 // IsGroup reports whether the node only groups other commands.
