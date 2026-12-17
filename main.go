@@ -4,7 +4,7 @@ package main
 import (
 	"os"
 
-	"github.com/mllukasik/hop/internal/cli"
+	"github.com/mllukasik/hop/internal/shell/cli"
 )
 
 func main() {
