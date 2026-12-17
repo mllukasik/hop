@@ -55,7 +55,7 @@ func (a *App) Run(args []string) int {
 	case errors.Is(err, tui.ErrCancelled), errors.Is(err, tui.ErrBack):
 		return 130
 	default:
-		fmt.Fprintln(a.Stderr, "hop:", err)
+		_, _ = fmt.Fprintln(a.Stderr, "hop:", err)
 		return 1
 	}
 }
@@ -172,7 +172,7 @@ func (a *App) run(n *core.Node, given map[string]string) error {
 
 	if note := res.DefaultsNote(); note != "" && !a.quiet {
 		// lipgloss.Fprintln drops the styling when the writer is not a terminal
-		lipgloss.Fprintln(a.Stderr, lipgloss.NewStyle().Faint(true).Render(note))
+		_, _ = lipgloss.Fprintln(a.Stderr, lipgloss.NewStyle().Faint(true).Render(note))
 	}
 	return a.System.Exec(core.Build(n, values, a.System.Env()))
 }

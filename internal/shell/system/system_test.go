@@ -84,13 +84,12 @@ func TestInteractiveNeedsTerminals(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer f.Close()
+	t.Cleanup(func() { _ = f.Close() })
 	if interactive(f, f) {
 		t.Error("regular files are not a terminal")
 	}
 	r, w, _ := os.Pipe()
-	defer r.Close()
-	defer w.Close()
+	t.Cleanup(func() { _ = r.Close(); _ = w.Close() })
 	if interactive(r, w) {
 		t.Error("pipes are not a terminal")
 	}
@@ -127,7 +126,7 @@ func TestExecReplacesProcess(t *testing.T) {
 			Argv: []string{"/bin/sh", "-c", `echo "got $HOP_X"; exit 7`},
 			Env:  []string{"HOP_X=hi"},
 		})
-		os.Stderr.WriteString("exec returned: " + err.Error())
+		_, _ = os.Stderr.WriteString("exec returned: " + err.Error())
 		os.Exit(1)
 	}
 

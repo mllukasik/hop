@@ -38,6 +38,6 @@ func run(args []string) int {
 }
 
 func fail(err error) int {
-	fmt.Fprintln(os.Stderr, "hop:", err)
+	_, _ = fmt.Fprintln(os.Stderr, "hop:", err)
 	return 1
 }

@@ -24,7 +24,7 @@ func TestMain(m *testing.M) {
 		panic("build failed: " + string(out))
 	}
 	code := m.Run()
-	os.RemoveAll(dir)
+	_ = os.RemoveAll(dir)
 	os.Exit(code)
 }
 

@@ -1,0 +1,17 @@
+version: "2"
+
+linters:
+  default: standard # errcheck, govet, ineffassign, staticcheck, unused
+  enable:
+    - errorlint
+    - misspell
+    - unconvert
+    - usestdlibvars
+  settings:
+    misspell:
+      ignore-rules:
+        - scirpt # deliberate typo in tests for unknown config keys
+
+formatters:
+  enable:
+    - gofmt
