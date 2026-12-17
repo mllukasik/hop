@@ -41,3 +41,12 @@ var (
 func run(m tea.Model) (tea.Model, error) {
 	return tea.NewProgram(m, tea.WithOutput(os.Stderr)).Run()
 }
+
+// Prompter asks through the real terminal; it satisfies cli.Prompter.
+type Prompter struct{}
+
+// Pick shows a picker, see the package-level Pick.
+func (Prompter) Pick(title string, items []Item) (int, error) { return Pick(title, items) }
+
+// Input asks for a value, see the package-level Input.
+func (Prompter) Input(label string, secret bool) (string, error) { return Input(label, secret) }
