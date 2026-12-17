@@ -8,14 +8,6 @@ import (
 	tea "charm.land/bubbletea/v2"
 )
 
-// Item is one row in the picker.
-type Item struct {
-	Name        string
-	Description string
-	Badge       string // e.g. "root"
-	Group       bool   // has sub-commands, drawn with a "›"
-}
-
 const maxVisible = 10
 
 type picker struct {
@@ -33,19 +25,26 @@ type picker struct {
 }
 
 // Pick shows the items and returns the index of the chosen one.
-// Errors: ErrBack (esc), ErrCancelled (q, ctrl+c).
+// Errors: ErrBack (esc, h), ErrCancelled (q, ctrl+c).
 func Pick(title string, items []Item) (int, error) {
-	m := &picker{title: title, items: items, chosen: -1}
-	m.applyFilter()
-	res, err := run(m)
+	res, err := run(newPicker(title, items))
 	if err != nil {
 		return -1, err
 	}
-	p := res.(*picker)
-	if p.err != nil {
-		return -1, p.err
+	return res.(*picker).result()
+}
+
+func newPicker(title string, items []Item) *picker {
+	m := &picker{title: title, items: items, chosen: -1}
+	m.applyFilter()
+	return m
+}
+
+func (m *picker) result() (int, error) {
+	if m.err != nil {
+		return -1, m.err
 	}
-	return p.chosen, nil
+	return m.chosen, nil
 }
 
 func (m *picker) Init() tea.Cmd { return nil }
@@ -56,37 +55,11 @@ func (m *picker) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 	k := key.String()
-
 	if k == "ctrl+c" {
 		return m.finish(ErrCancelled)
 	}
-
 	if m.filtering {
-		switch k {
-		case "enter":
-			return m.choose()
-		case "esc":
-			m.filtering, m.filter = false, ""
-			m.applyFilter()
-		case "backspace":
-			if m.filter == "" {
-				m.filtering = false
-			} else {
-				r := []rune(m.filter)
-				m.filter = string(r[:len(r)-1])
-				m.applyFilter()
-			}
-		case "up", "ctrl+k", "ctrl+p":
-			m.move(-1)
-		case "down", "ctrl+j", "ctrl+n":
-			m.move(1)
-		default:
-			if t := key.Text; t != "" && isPrintable(t) {
-				m.filter += t
-				m.applyFilter()
-			}
-		}
-		return m, nil
+		return m.updateFilter(key)
 	}
 
 	switch k {
@@ -106,6 +79,34 @@ func (m *picker) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.move(len(m.matches))
 	case "/":
 		m.filtering = true
+	}
+	return m, nil
+}
+
+func (m *picker) updateFilter(key tea.KeyPressMsg) (tea.Model, tea.Cmd) {
+	switch key.String() {
+	case "enter":
+		return m.choose()
+	case "esc":
+		m.filtering, m.filter = false, ""
+		m.applyFilter()
+	case "backspace":
+		if m.filter == "" {
+			m.filtering = false
+			break
+		}
+		r := []rune(m.filter)
+		m.filter = string(r[:len(r)-1])
+		m.applyFilter()
+	case "up", "ctrl+k", "ctrl+p":
+		m.move(-1)
+	case "down", "ctrl+j", "ctrl+n":
+		m.move(1)
+	default:
+		if key.Text != "" && isPrintable(key.Text) {
+			m.filter += key.Text
+			m.applyFilter()
+		}
 	}
 	return m, nil
 }
@@ -142,8 +143,7 @@ func (m *picker) applyFilter() {
 	f := strings.ToLower(m.filter)
 	m.matches = m.matches[:0]
 	for i, it := range m.items {
-		hay := strings.ToLower(it.Name + " " + it.Description)
-		if strings.Contains(hay, f) {
+		if strings.Contains(strings.ToLower(it.Name+" "+it.Description), f) {
 			m.matches = append(m.matches, i)
 		}
 	}
@@ -153,11 +153,11 @@ func (m *picker) applyFilter() {
 func (m *picker) View() tea.View {
 	if m.done {
 		// leave a one-line trace in the scrollback, nothing on cancel
-		if m.err == nil {
-			return tea.NewView(fmt.Sprintf("%s %s %s\n",
-				doneStyle.Render("✓"), titleStyle.Render(m.title), m.items[m.chosen].Name))
+		if m.err != nil {
+			return tea.NewView("")
 		}
-		return tea.NewView("")
+		return tea.NewView(fmt.Sprintf("%s %s %s\n",
+			doneStyle.Render("✓"), titleStyle.Render(m.title), m.items[m.chosen].Name))
 	}
 
 	var b strings.Builder
@@ -174,32 +174,11 @@ func (m *picker) View() tea.View {
 	for _, it := range m.items {
 		nameW = max(nameW, len([]rune(it.Name)))
 	}
-
 	if len(m.matches) == 0 {
 		b.WriteString(descStyle.Render("  no matches") + "\n")
 	}
-	end := min(len(m.matches), m.offset+maxVisible)
-	for i := m.offset; i < end; i++ {
-		it := m.items[m.matches[i]]
-		name := fmt.Sprintf("%-*s", nameW, it.Name)
-		marker := "  "
-		if i == m.cursor {
-			marker = cursorStyle.Render("› ")
-			name = selectedStyle.Render(name)
-		}
-		line := marker + name
-		if it.Group {
-			line += descStyle.Render(" ›")
-		} else {
-			line += "  "
-		}
-		if it.Description != "" {
-			line += "  " + descStyle.Render(it.Description)
-		}
-		if it.Badge != "" {
-			line += " " + badgeStyle.Render("["+it.Badge+"]")
-		}
-		b.WriteString(line + "\n")
+	for i := m.offset; i < min(len(m.matches), m.offset+maxVisible); i++ {
+		b.WriteString(m.row(m.items[m.matches[i]], nameW, i == m.cursor) + "\n")
 	}
 	if len(m.matches) > maxVisible {
 		b.WriteString(descStyle.Render(fmt.Sprintf("  %d/%d", m.cursor+1, len(m.matches))) + "\n")
@@ -211,6 +190,26 @@ func (m *picker) View() tea.View {
 		b.WriteString(helpStyle.Render("j/k move • / filter • enter select • esc back • q quit"))
 	}
 	return tea.NewView(b.String())
+}
+
+func (m *picker) row(it Item, nameW int, current bool) string {
+	name := fmt.Sprintf("%-*s", nameW, it.Name)
+	line := "  " + name
+	if current {
+		line = cursorStyle.Render("› ") + selectedStyle.Render(name)
+	}
+	if it.Group {
+		line += descStyle.Render(" ›")
+	} else {
+		line += "  "
+	}
+	if it.Description != "" {
+		line += "  " + descStyle.Render(it.Description)
+	}
+	if it.Badge != "" {
+		line += " " + badgeStyle.Render("["+it.Badge+"]")
+	}
+	return line
 }
 
 func isPrintable(s string) bool {

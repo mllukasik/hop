@@ -2,13 +2,14 @@ package core
 
 import (
 	"fmt"
+	"maps"
 	"strings"
 )
 
 // Resolution is what is known about a leaf's params before asking the user.
 type Resolution struct {
 	Values   map[string]string // from flags and defaults
-	Defaults []string          // "name=value" for every default used (secrets masked)
+	Defaults []string          // "name=value" for every default used, secrets masked
 	Missing  []Param           // still need a value, in config order
 }
 
@@ -37,11 +38,11 @@ func Resolve(n *Node, given map[string]string) Resolution {
 
 // Complete merges answers for the missing params and returns every value.
 func (r Resolution) Complete(answers map[string]string) (map[string]string, error) {
-	values := make(map[string]string, len(r.Values)+len(answers))
-	for k, v := range r.Values {
-		values[k] = v
+	values := maps.Clone(r.Values)
+	if values == nil {
+		values = map[string]string{}
 	}
-	var missing []string
+	var missing MissingError
 	for _, p := range r.Missing {
 		v, ok := answers[p.Name]
 		if !ok {
@@ -51,7 +52,7 @@ func (r Resolution) Complete(answers map[string]string) (map[string]string, erro
 		values[p.Name] = v
 	}
 	if len(missing) > 0 {
-		return nil, MissingError(missing)
+		return nil, missing
 	}
 	return values, nil
 }
@@ -65,17 +66,17 @@ func (r Resolution) MissingNames() []string {
 	return names
 }
 
-// MissingError reports params without a value, as flags.
-type MissingError []string
-
-func (e MissingError) Error() string {
-	return fmt.Sprintf("missing --%s", strings.Join(e, ", --"))
-}
-
 // DefaultsNote is the line hop prints when it silently used defaults, or "".
 func (r Resolution) DefaultsNote() string {
 	if len(r.Defaults) == 0 {
 		return ""
 	}
 	return "using defaults: " + strings.Join(r.Defaults, " ")
+}
+
+// MissingError reports params without a value, as flags.
+type MissingError []string
+
+func (e MissingError) Error() string {
+	return fmt.Sprintf("missing --%s", strings.Join(e, ", --"))
 }

@@ -1,6 +1,6 @@
 // Package core is hop's functional core: config model, parsing, validation,
 // param resolution and building the command invocation. Everything here is
-// pure — no files, no terminal, no environment, no exec. The imperative
+// pure: no files, no terminal, no environment, no exec. The imperative
 // shell (internal/shell/...) feeds it data and carries out what it returns.
 package core
 
@@ -13,40 +13,33 @@ const (
 	TypeChoice = "choice"
 )
 
-// Config is the root of config.yml.
-type Config struct {
-	Commands Nodes `yaml:"commands"`
-
-	root *Node
-}
-
 // Node is a command. It is either a group (has Sub) or a leaf (has Run or Script).
 type Node struct {
-	Name        string  `yaml:"-"`
-	Description string  `yaml:"description"`
-	Root        bool    `yaml:"root"`
-	Run         string  `yaml:"run"`
-	Script      string  `yaml:"script"`
-	Params      []Param `yaml:"params"`
-	Sub         Nodes   `yaml:"sub"`
+	Name        string
+	Description string
+	Root        bool
+	Run         string
+	Script      string
+	Params      []Param
+	Sub         Nodes
 
-	Parent *Node `yaml:"-"`
-	line   int
+	Parent *Node
+
+	line int // position in config.yml, for error messages
 }
+
+// Nodes is an ordered list of commands.
+type Nodes []*Node
 
 // Param is a value collected before running a leaf command.
 type Param struct {
-	Name    string   `yaml:"name"`
-	Type    string   `yaml:"type"`
-	Default *string  `yaml:"default"`
-	Options []string `yaml:"options"`
+	Name    string
+	Type    string
+	Default *string
+	Options []string
 
 	line int
 }
-
-// Nodes is an ordered list of commands (YAML mapping order is preserved,
-// so the picker shows commands in the order they appear in the file).
-type Nodes []*Node
 
 // IsGroup reports whether the node only groups other commands.
 func (n *Node) IsGroup() bool { return len(n.Sub) > 0 }

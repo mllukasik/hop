@@ -1,6 +1,5 @@
-// Package system is the part of the shell that touches the OS:
-// reading the config file, looking at the terminal and environment,
-// and replacing the process with the chosen command.
+// Package system is the part of the shell that touches the OS: the config
+// file, the terminal, the environment and replacing the process.
 package system
 
 import (
@@ -26,8 +25,7 @@ func ConfigPath() (string, error) {
 	return filepath.Join(home, ".hop", "config.yml"), nil
 }
 
-// LoadConfig reads the file at path and hands it to core.Parse.
-// It returns the absolute path as well, for help texts and script paths.
+// LoadConfig reads the file at path, parses it and returns its absolute path.
 func LoadConfig(path string) (*core.Config, string, error) {
 	data, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
@@ -47,20 +45,28 @@ func LoadConfig(path string) (*core.Config, string, error) {
 	return cfg, abs, nil
 }
 
+// OS is the real system, as seen by the CLI.
+type OS struct {
+	ConfigPath string // absolute path of the loaded config
+}
+
 // Env collects what core.Build needs to know about the outside world.
-func Env(configPath string) core.Env {
+func (s OS) Env() core.Env {
 	home, _ := os.UserHomeDir()
 	return core.Env{
-		ConfigDir: filepath.Dir(configPath),
+		ConfigDir: filepath.Dir(s.ConfigPath),
 		Home:      home,
 		Euid:      os.Geteuid(),
 		Base:      os.Environ(),
 	}
 }
 
-// Interactive reports whether we can draw the TUI (stdin and stderr are terminals).
-func Interactive() bool {
-	for _, f := range []*os.File{os.Stdin, os.Stderr} {
+// Interactive reports whether we can draw the TUI: stdin (keys) and
+// stderr (where the TUI draws) must both be terminals.
+func (OS) Interactive() bool { return interactive(os.Stdin, os.Stderr) }
+
+func interactive(files ...*os.File) bool {
+	for _, f := range files {
 		st, err := f.Stat()
 		if err != nil || st.Mode()&os.ModeCharDevice == 0 {
 			return false
@@ -72,19 +78,18 @@ func Interactive() bool {
 // Exec replaces the hop process with the invocation. On success it never
 // returns: the command owns the terminal and its exit code goes straight
 // back to the shell.
-func Exec(inv core.Invocation) error {
+func (OS) Exec(inv core.Invocation) error {
 	if inv.Script != "" {
 		if _, err := os.Stat(inv.Script); err != nil {
 			return fmt.Errorf("script: %w", err)
 		}
 	}
 	bin, err := exec.LookPath(inv.Argv[0])
-	if err != nil {
-		return fmt.Errorf("%s: %w", inv.Argv[0], err)
+	if err == nil {
+		err = syscall.Exec(bin, inv.Argv, inv.Env)
 	}
-	err = syscall.Exec(bin, inv.Argv, inv.Env)
-	if errors.Is(err, syscall.EACCES) && inv.Script != "" {
+	if errors.Is(err, os.ErrPermission) && inv.Script != "" {
 		return fmt.Errorf("%s: permission denied (chmod +x %s?)", inv.Script, inv.Script)
 	}
-	return fmt.Errorf("exec %s: %w", bin, err)
+	return fmt.Errorf("%s: %w", inv.Argv[0], err)
 }

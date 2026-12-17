@@ -10,10 +10,10 @@ import (
 var (
 	nameRe = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_-]*$`)
 	// flags hop itself defines, so params can't use them
-	reservedParams = keySet("help", "quiet")
+	reservedParams = []string{"help", "quiet"}
 )
 
-// Validate checks the command tree. It also fills in defaults
+// Validate checks the command tree and fills in defaults
 // (a param without a type becomes "text").
 func Validate(c *Config) error {
 	if len(c.Commands) == 0 {
@@ -62,36 +62,41 @@ func validateNode(n *Node) error {
 	seen := map[string]bool{}
 	for i := range n.Params {
 		p := &n.Params[i]
-		pw := fmt.Sprintf("line %d: %s: param %q", p.line, n.Path(), p.Name)
-		if !nameRe.MatchString(p.Name) {
-			return fmt.Errorf("%s: invalid name", pw)
+		if err := validateParam(p, seen); err != nil {
+			return fmt.Errorf("line %d: %s: param %q: %w", p.line, n.Path(), p.Name, err)
 		}
-		if reservedParams[p.Name] {
-			return fmt.Errorf("%s: name is reserved by hop", pw)
-		}
-		if seen[p.Name] {
-			return fmt.Errorf("%s: duplicate param", pw)
-		}
-		seen[p.Name] = true
+	}
+	return nil
+}
 
-		if p.Type == "" {
-			p.Type = TypeText
+func validateParam(p *Param, seen map[string]bool) error {
+	switch {
+	case !nameRe.MatchString(p.Name):
+		return errors.New("invalid name")
+	case slices.Contains(reservedParams, p.Name):
+		return errors.New("name is reserved by hop")
+	case seen[p.Name]:
+		return errors.New("duplicate param")
+	}
+	seen[p.Name] = true
+
+	if p.Type == "" {
+		p.Type = TypeText
+	}
+	switch p.Type {
+	case TypeText, TypeSecret:
+		if len(p.Options) > 0 {
+			return errors.New("options are only allowed for type choice")
 		}
-		switch p.Type {
-		case TypeText, TypeSecret:
-			if len(p.Options) > 0 {
-				return fmt.Errorf("%s: options are only allowed for type choice", pw)
-			}
-		case TypeChoice:
-			if len(p.Options) == 0 {
-				return fmt.Errorf("%s: type choice needs options", pw)
-			}
-			if p.Default != nil && !slices.Contains(p.Options, *p.Default) {
-				return fmt.Errorf("%s: default %q is not one of the options", pw, *p.Default)
-			}
-		default:
-			return fmt.Errorf("%s: unknown type %q (text, secret, choice)", pw, p.Type)
+	case TypeChoice:
+		if len(p.Options) == 0 {
+			return errors.New("type choice needs options")
 		}
+		if p.Default != nil && !slices.Contains(p.Options, *p.Default) {
+			return fmt.Errorf("default %q is not one of the options", *p.Default)
+		}
+	default:
+		return fmt.Errorf("unknown type %q (text, secret, choice)", p.Type)
 	}
 	return nil
 }
