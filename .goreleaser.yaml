@@ -1,0 +1,33 @@
+# Builds release binaries. Runs from .github/workflows/release.yml after
+# release-please has created the tag and the GitHub release.
+version: 2
+project_name: hop
+
+builds:
+  - main: .
+    binary: hop
+    env:
+      - CGO_ENABLED=0
+    goos: [linux, darwin]
+    goarch: [amd64, arm64]
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w -X main.version={{ .Version }}
+
+archives:
+  - formats: [tar.gz]
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    files:
+      - README.md
+      - examples/**/*
+
+checksum:
+  name_template: checksums.txt
+
+# release-please writes the changelog and creates the release;
+# GoReleaser only attaches the binaries to it.
+changelog:
+  disable: true
+release:
+  mode: keep-existing
