@@ -7,6 +7,7 @@ package main
 import (
 	"fmt"
 	"os"
+	"runtime/debug"
 
 	"github.com/mllukasik/hop/internal/shell/cli"
 	"github.com/mllukasik/hop/internal/shell/system"
@@ -29,6 +30,7 @@ func run(args []string) int {
 	app := &cli.App{
 		Config:     cfg,
 		ConfigPath: abs,
+		Version:    buildVersion(version, buildInfo()),
 		System:     system.OS{ConfigPath: abs},
 		Prompter:   tui.Prompter{},
 		Stdout:     os.Stdout,
@@ -40,4 +42,12 @@ func run(args []string) int {
 func fail(err error) int {
 	_, _ = fmt.Fprintln(os.Stderr, "hop:", err)
 	return 1
+}
+
+func buildInfo() *debug.BuildInfo {
+	info, ok := debug.ReadBuildInfo()
+	if !ok {
+		return nil
+	}
+	return info
 }

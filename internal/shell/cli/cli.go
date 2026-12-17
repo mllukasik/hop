@@ -64,6 +64,7 @@ func (a *App) Run(args []string) int {
 func (a *App) rootCommand() *cobra.Command {
 	root := &cobra.Command{
 		Use:           "hop",
+		Version:       a.Version,
 		Short:         "Handy Operations Picker",
 		Long:          "hop - Handy Operations Picker\n\nRun without arguments to pick a command interactively.\nConfig: " + a.ConfigPath,
 		Args:          cobra.NoArgs,
