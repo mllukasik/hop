@@ -1,5 +1,11 @@
 package core
 
+import (
+	"path/filepath"
+	"slices"
+	"strings"
+)
+
 // Env is the slice of the outside world needed to build an invocation.
 // The shell gathers it; core never looks it up itself.
 type Env struct {
@@ -17,6 +23,43 @@ type Invocation struct {
 }
 
 // Build turns a leaf and its param values into an Invocation.
+// Params go in as HOP_<NAME> variables, never as arguments, so secrets
+// don't show up in ps. root: true wraps the command in sudo and keeps
+// exactly those variables (sudo drops the environment by default).
 func Build(n *Node, values map[string]string, env Env) Invocation {
-	return Invocation{}
+	var inv Invocation
+	if n.Run != "" {
+		inv.Argv = []string{"/bin/sh", "-c", n.Run}
+	} else {
+		inv.Script = scriptPath(n.Script, env)
+		inv.Argv = []string{inv.Script}
+	}
+
+	inv.Env = slices.Clone(env.Base)
+	var names []string
+	for _, p := range n.Params {
+		inv.Env = append(inv.Env, p.EnvName()+"="+values[p.Name])
+		names = append(names, p.EnvName())
+	}
+
+	if n.Root && env.Euid != 0 {
+		sudo := []string{"sudo"}
+		if len(names) > 0 {
+			sudo = append(sudo, "--preserve-env="+strings.Join(names, ","))
+		}
+		inv.Argv = append(append(sudo, "--"), inv.Argv...)
+	}
+	return inv
+}
+
+// scriptPath resolves "~/x", absolute and config-relative script paths.
+func scriptPath(script string, env Env) string {
+	switch {
+	case strings.HasPrefix(script, "~/"):
+		return filepath.Join(env.Home, script[2:])
+	case filepath.IsAbs(script):
+		return script
+	default:
+		return filepath.Join(env.ConfigDir, script)
+	}
 }
