@@ -23,19 +23,20 @@ func run(args []string) int {
 	if err != nil {
 		return fail(err)
 	}
-	cfg, abs, err := system.LoadConfig(path)
-	if err != nil {
-		return fail(err)
-	}
 	app := &cli.App{
-		Config:     cfg,
-		ConfigPath: abs,
+		ConfigPath: path,
 		Version:    buildVersion(version, buildInfo()),
-		System:     system.OS{ConfigPath: abs},
 		Prompter:   tui.Prompter{},
 		Stdout:     os.Stdout,
 		Stderr:     os.Stderr,
 	}
+	cfg, abs, err := system.LoadConfig(path)
+	if err != nil {
+		app.ConfigErr = err
+	} else {
+		app.Config, app.ConfigPath = cfg, abs
+	}
+	app.System = system.OS{ConfigPath: app.ConfigPath}
 	return app.Run(args)
 }
 

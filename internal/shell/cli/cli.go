@@ -74,6 +74,15 @@ func (a *App) rootCommand() *cobra.Command {
 		RunE:          func(*cobra.Command, []string) error { return a.browse(a.Config.Root()) },
 	}
 	root.PersistentFlags().BoolVarP(&a.quiet, "quiet", "q", false, "don't print which defaults were used")
+
+	if a.ConfigErr != nil {
+		// No commands to offer: --help and --version still work, anything
+		// else (including unknown sub-commands and flags) reports the error.
+		root.Args = cobra.ArbitraryArgs
+		root.FParseErrWhitelist.UnknownFlags = true
+		root.RunE = func(*cobra.Command, []string) error { return a.ConfigErr }
+		return root
+	}
 	for _, n := range a.Config.Commands {
 		root.AddCommand(a.command(n))
 	}
