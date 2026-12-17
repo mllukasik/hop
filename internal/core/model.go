@@ -4,6 +4,8 @@
 // shell (internal/shell/...) feeds it data and carries out what it returns.
 package core
 
+import "strings"
+
 // Param types.
 const (
 	TypeText   = "text"
@@ -36,10 +38,18 @@ type Param struct {
 }
 
 // IsGroup reports whether the node only groups other commands.
-func (n *Node) IsGroup() bool { return false }
+func (n *Node) IsGroup() bool { return len(n.Sub) > 0 }
 
 // Path returns the node's path from the top level, e.g. "rdp/evie".
-func (n *Node) Path() string { return "" }
+func (n *Node) Path() string {
+	var parts []string
+	for cur := n; cur != nil && cur.Name != ""; cur = cur.Parent {
+		parts = append([]string{cur.Name}, parts...)
+	}
+	return strings.Join(parts, "/")
+}
 
 // EnvName is the environment variable a param is passed in, e.g. HOP_USER.
-func (p Param) EnvName() string { return "" }
+func (p Param) EnvName() string {
+	return "HOP_" + strings.ToUpper(strings.ReplaceAll(p.Name, "-", "_"))
+}
