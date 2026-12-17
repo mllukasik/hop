@@ -35,10 +35,13 @@ hop
 Params with a `default` are never asked for; hop prints
 `using defaults: domain=EVIE` instead (`-q` hides it).
 
-Keys: `j`/`k` move, `/` filter, `enter`/`l` select, `esc`/`h` back, `q` quit.
-`secret` params are masked with `*`.
+Keys: `j`/`k` move, `g`/`G` top/bottom, `/` filter, `enter`/`l` select,
+`esc`/`h` back, `q` quit. `secret` params are masked with `*`.
 
-Shell completion (including `choice` values for flags):
+Without a terminal (scripts, pipes) hop never opens the TUI: missing params
+are an error such as `missing --user`.
+
+Shell completion, including `choice` values for flags:
 `hop completion bash|zsh|fish`.
 
 ## Config
@@ -50,7 +53,7 @@ commands:
     sub:
       evie:                    # leaf: has run (inline) or script (file)
         description: Evie app servers
-        script: scripts/rdp.sh # relative to the config directory
+        script: scripts/rdp.sh # relative to the config directory, or ~/...
         root: true             # run through sudo
         params:
           - name: host
@@ -61,8 +64,33 @@ commands:
 ```
 
 Params reach the command as environment variables: `host` → `$HOP_HOST`,
-`my-param` → `$HOP_MY_PARAM`. They are not passed as arguments, so secrets
+`my-param` → `$HOP_MY_PARAM`. They are never passed as arguments, so secrets
 don't show up in `ps`. With `root: true` hop runs
 `sudo --preserve-env=HOP_... -- <command>`.
 
-`run` is executed with `/bin/sh -c`; `script` must be executable.
+`run` is executed with `/bin/sh -c`; `script` must be executable. hop
+replaces itself with the command, so the command owns the terminal and its
+exit code is hop's exit code.
+
+## Development
+
+Functional core, imperative shell:
+
+```
+main.go                  wires the real config, OS and terminal together
+internal/
+  core/                  pure: no files, terminal, env or exec
+    model.go             Node, Param
+    parse.go             Parse([]byte) -> ordered, validated tree
+    validate.go
+    resolve.go           flags -> defaults -> what is still missing
+    invocation.go        Build(leaf, values, Env) -> argv + env (+ sudo)
+  shell/
+    cli/                 cobra tree + flow; depends on System and Prompter interfaces
+    tui/                 Bubble Tea picker and text/secret input
+    system/              config file, isatty, environment, execve
+```
+
+Everything is test-first. `go test ./...` runs unit tests for every package
+(the CLI against fake `System`/`Prompter`, the TUI models through
+`Update`/`View`) and end-to-end tests that build and run the binary.
